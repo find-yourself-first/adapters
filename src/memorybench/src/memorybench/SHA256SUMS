@@ -1,0 +1,7 @@
+182287f9a3803f9f6aeb92cab3f0425d2282c0e22c5a24edf69016a5c5b71a80  dataset/LexEval-QA/test/data-00000-of-00001.arrow
+7d67867e7334a95916bdd1ce62cd39fe0268f35c8100b2b955d00ce410170abe  dataset/LexEval-QA/train/data-00000-of-00001.arrow
+bb7002d85903b72ec2273cab9ace5e595afbd2d8f22184251750b8ac2e476252  dataset/LexEval-Summarization/test/data-00000-of-00001.arrow
+86f09e2ddeb89c4f5e3331ac969c16c3c4b8f59eecd50add565d5cb60850dc5c  dataset/LexEval-Summarization/train/data-00000-of-00001.arrow
+009f9253713d17e4a64f5e060f797530cf284f87f132ed622e892b9988bb9e52  dataset/Locomo-0/test/data-00000-of-00001.arrow
+1a0139bd24b8fc0e4f636df3c1bcd0447857c4e29e0c5a0165c00d2ff9b9f95c  dataset/Locomo-0/train/data-00000-of-00001.arrow
+3805a1788578cb77dc2b969b5eaf783ccc8066a6884336f864e0236493511309  corpus/Locomo-0.jsonl

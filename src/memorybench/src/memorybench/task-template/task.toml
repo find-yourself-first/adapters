@@ -1,0 +1,33 @@
+version = "1.0"
+
+[task]
+name = "thuir/{task_id}"
+authors = [
+  {{ name = "Qingyao Ai" }}, {{ name = "Yichen Tang" }},
+  {{ name = "Changyue Wang" }}, {{ name = "Jianming Long" }},
+  {{ name = "Weihang Su" }}, {{ name = "Yiqun Liu" }}
+]
+
+[metadata]
+category = "memory"
+subset = "{subset}"
+test_idx = {idx}
+arm = "{arm}"
+revision = "{revision}"
+seed = {seed}
+k = {k}
+retrieved = {retrieved}
+sessions = {sessions}
+truncated = {truncated}
+prompt_chars = {chars}
+
+[agent]
+timeout_sec = 600.0
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 120.0
+
+[environment]
+network_mode = "no-network"
+build_timeout_sec = 900.0

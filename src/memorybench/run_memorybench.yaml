@@ -1,0 +1,15 @@
+schema_version: 2
+jobs_dir: jobs
+n_samples: 1
+n_concurrent_trials: 3
+environment:
+  type: docker
+  delete: true
+agents:
+  - name: oracle
+  # Replace oracle with nop for the negative control.
+  # For an approved model run, use the same agent and parameters for both arms.
+  # - name: codex
+  #   model_name: openai/gpt-5-mini
+datasets:
+  - path: datasets/memorybench

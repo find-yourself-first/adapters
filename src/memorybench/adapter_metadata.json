@@ -1,0 +1,84 @@
+[
+  {
+    "adapter_name": "memorybench",
+    "adapter_builders": [
+      "find-yourself-first"
+    ],
+    "original_benchmark": [
+      {
+        "split": "LexEval-QA",
+        "size": 50,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 200 training dialogues."
+      },
+      {
+        "split": "LexEval-Summarization",
+        "size": 50,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 200 training dialogues."
+      },
+      {
+        "split": "Locomo-0",
+        "size": 5,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 20 training dialogues."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "LexEval-QA",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Two arms per held-out question. No model parity runs or registry publication yet."
+      },
+      {
+        "split": "LexEval-Summarization",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Two arms per held-out question. No model parity runs or registry publication yet."
+      },
+      {
+        "split": "Locomo-0",
+        "adapted_benchmark_size": 10,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Two arms per held-out question. No model parity runs or registry publication yet."
+      }
+    ]
+  }
+]

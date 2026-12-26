@@ -1,5 +1,6 @@
 import hashlib
 import json
+from copy import deepcopy
 
 import pytest
 
@@ -145,6 +146,37 @@ def test_frozen_custom_backend():
     assert snapshots == [[], [7, 3, 2], [7, 3, 2, 8, 5]]
     with pytest.raises(ValueError, match="cannot replace"):
         validate_backends(["bm25"], factories={"bm25": Custom})
+
+
+@pytest.mark.parametrize("custom_first", [True, False])
+def test_custom_mutation_isolated_across_arms_and_checkpoints(custom_first):
+    class MutatingBackend:
+        model = "mutator"
+
+        def __init__(self, rows, corpus):
+            rows[0]["dialog_bm25"][0]["content"] = "changed"
+            corpus["session_1"][0]["text"] = "changed"
+            rows.clear()
+
+        def retrieve(self, question, k):
+            return []
+
+    original = [{"test_idx": i, "dialog_bm25": deepcopy(DIALOG)} for i in range(2)]
+    train = deepcopy(original)
+    corpus = deepcopy(CORPUS)
+    arms = ["custom", "bm25", "none"] if custom_first else ["none", "bm25", "custom"]
+    for limit in (1, 2):
+        replay = Replay(
+            train, corpus, train_limit=limit, factories={"custom": MutatingBackend}
+        )
+        clean = Replay(original, CORPUS, train_limit=limit)
+        for arm in arms:
+            result = replay.prompt("oranges", "en", arm, None)
+            if arm != "custom":
+                assert result == clean.prompt("oranges", "en", arm, None)
+        assert len(replay.train) == limit
+    assert train == original
+    assert corpus == CORPUS
 
 
 def test_separate_endpoint_credentials(tmp_path, monkeypatch):

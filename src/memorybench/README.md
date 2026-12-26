@@ -57,6 +57,15 @@ For a model comparison, use a single job over both arms with the same dated mode
 
 LLM-judged tasks need build-time access to GitHub (codeload and raw content) and PyPI. The Dockerfile verifies the pinned judge source tree and NLTK tokenizer checksums. Set `EVALUATE_API_KEY`, `EVALUATE_BASE_URL` and `EVALUATE_MODEL` for Harbor. Only the separate verifier receives these variables. Use an OpenAI-compatible judge supporting structured JSON and chat template options. Pin and record its version with your job. Verifier calls can incur charges. The judge sees the question, response and annotations. The agent runs without network access after setup. Native tasks require no judge credentials.
 
+Keep the generated task directory with the job. Before pairing, the report checks the task package digest in each trial's `lock.json` and the legacy `task_checksum` in `result.json` when present. Every recorded digest must match. A scored trial needs at least one of these identifiers. If a mismatch occurs, use the original unmodified task directory or rerun the job. Reusing a name after changing the context budget, retrieval snapshot or grader does not preserve task identity.
+
+### Invalid answers and judge failures
+
+The following validation rules tighten error handling relative to the pinned upstream judge. Use the same rules on both sides of a parity comparison.
+
+- HelloBench requires one score per checklist ID, with no duplicates, a string reason and a numeric score from the upstream scale. NFCats accepts a single integer from 1 through 5, optionally preceded by `###Score of the answer:`. An invalid judge reply is retried up to three total attempts. Exhaustion fails the verifier without a reward.
+- LimitGen-Syn expects a JSON object, optionally in a fenced JSON block, with a `limitations` string or list of strings. The first three entries at most are evaluated. Missing, empty or malformed limitations in a nonblank answer score zero as `invalid` and remain in the comparison. No judge call is made for these answers. Missing or blank answers retain the common `nop` behavior.
+
 ## Usage: Create Task Directories
 
 ```bash
@@ -87,7 +96,7 @@ uv run --locked memorybench --subsets LexEval-QA --arms none embedder-message em
 
 The last three arms send training data, corpus turns and questions to the configured services during generation. Use only approved endpoints. The example URLs are local. Optional environment variables are `MEMORYBENCH_EMBEDDING_API_KEY` (Bearer) and `MEMORYBENCH_MEM0_API_KEY` (X-API-Key). Keep credentials out of config files. Mem0's model field records the server configuration for provenance. Configure the actual models on the server. Each subset/checkpoint gets a new Mem0 user ID, recorded in `metadata.namespace`. Data remains on the service until cleared by its operator. Rebuilding snapshots repeats ingestion and can be expensive even with `--limit 1`. The adapter stores only retrieved evidence in prompts, with ordered IDs and a SHA-256 of the rendered context in task metadata. Preserve generated tasks to reproduce nondeterministic backends.
 
-For a Python extension pass `factories={"my-backend": factory}` and include `"my-backend"` in `arms` when constructing `MemoryBenchAdapter`. The factory receives the shuffled training prefix and corpus and returns an object with a `model` label and a read-only `retrieve(question, k)` method returning up to k ordered (ID, text) pairs. Built-in names are reserved.
+For a Python extension pass `factories={"my-backend": factory}` and include `"my-backend"` in `arms` when constructing `MemoryBenchAdapter`. Each factory receives independent deep copies of the shuffled training prefix and corpus and returns an object with a `model` label and a read-only `retrieve(question, k)` method returning up to k ordered (ID, text) pairs. Built-in names are reserved.
 
 ### Checkpoints
 

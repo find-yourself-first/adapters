@@ -163,7 +163,7 @@ def _build_judge(subset):
 
 def _short_judge(module, evaluator, query, info, response):
     # DialSim and NFCats quietly convert exhausted parses to a numeric score.
-    # Use their exact prompts and parse rules but propagate judge failures.
+    # Preserve the prompts, but only accept a complete NFCats rating.
     if evaluator.dataset_name.startswith("DialSim-"):
         gold = info["golden_answer"]
         if response.strip().lower() in (
@@ -188,9 +188,11 @@ def _short_judge(module, evaluator, query, info, response):
             ],
             extra_body={"chat_template_kwargs": {"enable_thinking": False}},
         )
+        if not isinstance(result, str):
+            continue
         if evaluator.dataset_name == "NFCats":
-            match = re.search(
-                r"\b([1-5])\b", result.split("###Score of the answer:")[-1]
+            match = re.fullmatch(
+                r"(?:###Score of the answer:\s*)?([1-5])", result.strip()
             )
             if match:
                 return int(match[1]) / 5.0
@@ -199,6 +201,44 @@ def _short_judge(module, evaluator, query, info, response):
             if value in {"correct", "wrong", "correct.", "wrong."}:
                 return float(value.startswith("correct"))
     raise ValueError("Judge produced no valid rating")
+
+
+class _ChecklistJudge:
+    """Validate each raw HelloBench reply inside upstream's three attempts.
+
+    Upstream retains the last parsed list even if the ID checks failed, then
+    converts booleans and strings to numbers. Reject before either can happen.
+    """
+
+    def __init__(self, model, checklist):
+        self.model = model
+        self.ids = {item["checklist_id"] for item in checklist}
+        if (
+            not self.ids
+            or len(self.ids) != len(checklist)
+            or any(type(key) is not int for key in self.ids)
+        ):
+            raise ValueError("Invalid reference checklist")
+
+    def generate_response(self, *args, **kwargs):
+        raw = self.model.generate_response(*args, **kwargs)
+        items = json.loads(raw)
+        if not isinstance(items, list) or len(items) != len(self.ids):
+            raise ValueError("Invalid checklist size")
+        remaining = self.ids.copy()
+        for item in items:
+            if not isinstance(item, dict):
+                raise ValueError("Expected a checklist item")
+            index = item.get("checklist_id")
+            score = item.get("evaluation_score")
+            if type(index) is not int or index not in remaining:
+                raise ValueError("Unexpected or duplicate checklist ID")
+            remaining.remove(index)
+            if type(score) not in (int, float) or score not in (0, 0.25, 0.5, 0.75, 1):
+                raise ValueError("Invalid checklist score")
+            if not isinstance(item.get("reason"), str):
+                raise ValueError("Missing checklist reason")
+        return raw
 
 
 def judge(reference: dict, response: str) -> float:
@@ -210,6 +250,10 @@ def judge(reference: dict, response: str) -> float:
     query, info = reference["input_prompt"], reference["info"]
     if subset == "NFCats" or subset.startswith("DialSim-"):
         return _short_judge(module, evaluator, query, info, response)
+    if subset.startswith("HelloBench-"):
+        evaluator.openai_model = _ChecklistJudge(
+            evaluator.openai_model, info["checklist"]
+        )
     metrics = evaluator.evaluate_single(query, info, response)
     if evaluator._contains_judge_error(metrics) or metrics.get(
         "semantic_alignment_error"
@@ -219,6 +263,26 @@ def judge(reference: dict, response: str) -> float:
     if type(value) not in (float, int) or not 0 <= value <= 1:
         raise ValueError("Invalid judge reward")
     return float(value)
+
+
+def _valid_limitations(response: str) -> bool:
+    """Check LimitGen's input format before upstream starts judge calls."""
+    block = re.search(r"```json\n(.*?)\n```", response, re.DOTALL)
+    try:
+        parsed = json.loads(block[1] if block else response)
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(parsed, dict):
+        return False
+    limits = parsed.get("limitations")
+    if isinstance(limits, str):
+        limits = [limits]
+    # Only the first three entries are consumed by the upstream evaluator.
+    return (
+        isinstance(limits, list)
+        and bool(limits)
+        and all(isinstance(text, str) and text.strip() for text in limits[:3])
+    )
 
 
 def _read_answer(answer: Path) -> tuple[str, str]:
@@ -241,6 +305,12 @@ def verify(info: dict, answer: Path, logs: Path):
     reward.unlink(missing_ok=True)
     details.unlink(missing_ok=True)
     status, response = _read_answer(answer)
+    if (
+        status == "ok"
+        and info.get("judge_subset") == "LimitGen-Syn"
+        and not _valid_limitations(response)
+    ):
+        status = "invalid"
     score = 0.0
     if status == "ok":
         if "judge_subset" in info:

@@ -2,6 +2,7 @@
 
 import hashlib
 import random
+from copy import deepcopy
 from pathlib import Path
 from threading import Lock
 
@@ -43,7 +44,11 @@ class Replay:
             if arm not in self.backends:
                 config = validate_backends((arm,), self.config, self.factories)
                 if arm in self.factories:
-                    backend = self.factories[arm](self.train, self.corpus)
+                    # A plugin may normalize messages in place. Keep the shared
+                    # rows and corpus pristine for other arms and checkpoints.
+                    backend = self.factories[arm](
+                        deepcopy(self.train), deepcopy(self.corpus)
+                    )
                 else:
                     backend = build_backend(arm, self.train, self.corpus, config)
                 self.backends[arm] = backend

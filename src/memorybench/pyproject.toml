@@ -5,6 +5,7 @@ description = "Offline feedback replay for MemoryBench on Harbor"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [
+    "dirhash==0.5.0",
     "whoosh==2.7.4",
     "jieba==0.42.1",
     "rouge==1.0.1",

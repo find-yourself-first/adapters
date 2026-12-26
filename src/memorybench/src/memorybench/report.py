@@ -1,13 +1,64 @@
 """Compare one Harbor job with its expected tasks at each replay checkpoint."""
 
 import argparse
+import hashlib
 import json
 import tomllib
 from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import fmean
 
+from dirhash import dirhash
+
 SCORED = {"ok", "invalid", "nop"}
+
+
+def task_digest(task: Path) -> str:
+    """Harbor 0.31 Packager.compute_content_hash for our generated task layout."""
+    # The adapter emits no symlinks or custom ignore files. Harbor's package
+    # digest hashes sorted relative paths and file hashes, unlike Task.checksum.
+    files = []
+    for path in task.rglob("*"):
+        rel = path.relative_to(task)
+        if path.is_symlink() or path.name in {".gitignore", ".harborignore"}:
+            raise ValueError(
+                f"Expected an unmodified generated task: {task.name}/{rel}"
+            )
+        if not path.is_file() or "__pycache__" in rel.parts:
+            continue
+        if path.name == ".DS_Store" or path.name.endswith(
+            (".pyc", ".swp", ".swo", "~")
+        ):
+            continue
+        if rel.parts[0] in ("environment", "tests", "solution", "steps") or (
+            rel.as_posix()
+            in ("task.toml", "instruction.md", "README.md", "trajectory.json")
+        ):
+            files.append(rel.as_posix())
+    digest = hashlib.sha256()
+    for name in sorted(files):
+        file_hash = hashlib.sha256((task / name).read_bytes()).hexdigest()
+        digest.update(f"{name}\0{file_hash}\n".encode())
+    return "sha256:" + digest.hexdigest()
+
+
+def check_trial(task: Path, trial: Path, result: dict) -> None:
+    """Reject mixed snapshots before counting any scores for this job."""
+    name = result["task_name"]
+    lock = trial / "lock.json"
+    has_lock = lock.exists()
+    if has_lock:
+        try:
+            recorded = json.loads(lock.read_text())["task"]["digest"]
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ValueError(f"Invalid trial lock for {name}") from exc
+        if recorded != task_digest(task):
+            raise ValueError(f"Trial lock digest mismatch for {name}")
+    if "task_checksum" in result:
+        if result["task_checksum"] != dirhash(task, "sha256"):
+            raise ValueError(f"Task checksum mismatch for {name}")
+    elif not has_lock and not result.get("exception_info"):
+        raise ValueError(f"Missing task digest and checksum for {name}")
 
 
 def read_score(trial, result):
@@ -81,7 +132,7 @@ def compare(tasks: Path, job: Path):
         name = config["task"]["name"]
         if name in expected:
             raise ValueError(f"Duplicate task: {name}")
-        expected[name] = config["metadata"]
+        expected[name] = path.parent, config["metadata"]
     if not expected or not job.is_dir():
         raise ValueError("Expected a dataset and one Harbor job directory")
     results = {}
@@ -92,11 +143,12 @@ def compare(tasks: Path, job: Path):
             raise ValueError(f"Duplicate trial: {name}")
         if name not in expected:
             raise ValueError(f"Unexpected task: {name}")
+        check_trial(expected[name][0], path.parent, result)
         results[name] = read_score(path.parent, result)
 
     groups = defaultdict(dict)
     arms = defaultdict(set)
-    for name, meta in expected.items():
+    for name, (_, meta) in expected.items():
         idx = meta["test_idx"]
         key = meta["subset"]
         if "checkpoint" in meta:

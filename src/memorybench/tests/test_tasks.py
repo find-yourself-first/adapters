@@ -131,12 +131,12 @@ def test_checkpoints_and_custom_backend(tmp_path, monkeypatch):
 def test_bad_combinations_do_not_create_tasks(tmp_path, monkeypatch):
     monkeypatch.setattr("memorybench.adapter.load", _sample)
     for kwargs in [
-        dict(arms=["mem0"], subsets=["DialSim-friends"]),
-        dict(checkpoints=[4]),
-        dict(checkpoints=[-1]),
-        dict(arms=["unknown"]),
-        dict(arms=["../bad"], factories={"../bad": object}),
-        dict(arms=["none"], factories={"none": object}),
+        {"arms": ["mem0"], "subsets": ["DialSim-friends"]},
+        {"checkpoints": [4]},
+        {"checkpoints": [-1]},
+        {"arms": ["unknown"]},
+        {"arms": ["../bad"], "factories": {"../bad": object}},
+        {"arms": ["none"], "factories": {"none": object}},
     ]:
         with pytest.raises(ValueError):
             MemoryBenchAdapter(tmp_path, **kwargs).run()

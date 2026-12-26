@@ -156,6 +156,16 @@ def _checklist_row(index, rating):
 
 
 @pytest.mark.parametrize(
+    "item", [None, {"checklist_id": 1, "evaluation_score": 1, "reason": 42}]
+)
+def test_checklist_rejects_wrong_types(item):
+    model = SimpleNamespace(generate_response=lambda: json.dumps([item]))
+    wrapper = score._ChecklistJudge(model, [{"checklist_id": 1}])
+    with pytest.raises(TypeError, match="checklist"):
+        wrapper.generate_response()
+
+
+@pytest.mark.parametrize(
     "bad_row",
     [
         _checklist_row(1, 1),  # duplicate ID, valid-looking full scores

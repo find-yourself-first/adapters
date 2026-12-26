@@ -228,7 +228,7 @@ class _ChecklistJudge:
         remaining = self.ids.copy()
         for item in items:
             if not isinstance(item, dict):
-                raise ValueError("Expected a checklist item")
+                raise TypeError("Expected a checklist item")
             index = item.get("checklist_id")
             score = item.get("evaluation_score")
             if type(index) is not int or index not in remaining:
@@ -236,8 +236,10 @@ class _ChecklistJudge:
             remaining.remove(index)
             if type(score) not in (int, float) or score not in (0, 0.25, 0.5, 0.75, 1):
                 raise ValueError("Invalid checklist score")
-            if not isinstance(item.get("reason"), str):
+            if "reason" not in item:
                 raise ValueError("Missing checklist reason")
+            if not isinstance(item["reason"], str):
+                raise TypeError("Expected a string checklist reason")
         return raw
 
 

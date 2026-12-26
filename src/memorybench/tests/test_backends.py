@@ -52,6 +52,19 @@ def test_config_required(arm):
         validate_backends([arm])
 
 
+def test_backend_config_requires_json_object(config):
+    config.write_text("[]")
+    with pytest.raises(TypeError, match="JSON object"):
+        validate_backends(["mem0"], config)
+
+
+def test_mem0_ingestion_requires_list(monkeypatch, config):
+    monkeypatch.setattr(backends, "_post", lambda *_: {"results": "pending"})
+    replay = Replay([{"test_idx": 1, "dialog": DIALOG}], {}, backend_config=config)
+    with pytest.raises(TypeError, match="Mem0 ingestion"):
+        replay.prompt("fruit", "en", "mem0", None)
+
+
 @pytest.mark.parametrize(
     "arm,key,top",
     [

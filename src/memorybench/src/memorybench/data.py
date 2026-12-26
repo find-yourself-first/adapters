@@ -70,7 +70,7 @@ def decode(value):
 def dialsim_conversation(text: str) -> dict:
     """Match THUIR src/dataset/utils.py (LICENSE-THUIR), including turn IDs."""
     sessions = re.finditer(
-        r"\[Date: (.*?), Session #(\d+)\]\n\n(.*?)(?=(?:\[Date:)|$)", text, re.S
+        r"\[Date: (.*?), Session #(\d+)\]\n\n(.*?)(?=(?:\[Date:)|$)", text, re.DOTALL
     )
     conversation = {}
     for i, match in enumerate(sessions, start=1):

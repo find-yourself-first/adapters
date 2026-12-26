@@ -46,7 +46,7 @@ def validate_backends(arms, backend_config: Path | None = None, factories=None) 
         raise ValueError(f"Unknown arms: {sorted(unknown)}")
     config = json.loads(Path(backend_config).read_text()) if backend_config else {}
     if not isinstance(config, dict):
-        raise ValueError("Expected a JSON object in --backend-config")
+        raise TypeError("Expected a JSON object in --backend-config")
     for name in ("embedding", "mem0"):
         if name == "embedding" and not set(arms).intersection(
             ("embedder-message", "embedder-dialog")
@@ -240,7 +240,7 @@ class Mem0:
             {"user_id": self.namespace, "messages": messages, **kwargs},
         )
         if not isinstance(response.get("results"), list):
-            raise ValueError("Expected synchronous Mem0 ingestion results")
+            raise TypeError("Expected synchronous Mem0 ingestion results")
 
     def retrieve(self, question, k):
         response = _post(

@@ -34,6 +34,256 @@
         ],
         "adaptable": true,
         "notes": "Single off-policy, 20 training dialogues."
+      },
+      {
+        "split": "Locomo-1",
+        "size": 5,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 20 training dialogues."
+      },
+      {
+        "split": "Locomo-2",
+        "size": 5,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 20 training dialogues."
+      },
+      {
+        "split": "Locomo-3",
+        "size": 5,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 20 training dialogues."
+      },
+      {
+        "split": "Locomo-4",
+        "size": 5,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 20 training dialogues."
+      },
+      {
+        "split": "Locomo-5",
+        "size": 5,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 20 training dialogues."
+      },
+      {
+        "split": "Locomo-6",
+        "size": 5,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 20 training dialogues."
+      },
+      {
+        "split": "Locomo-7",
+        "size": 5,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 20 training dialogues."
+      },
+      {
+        "split": "Locomo-8",
+        "size": 5,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 20 training dialogues."
+      },
+      {
+        "split": "Locomo-9",
+        "size": 5,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 20 training dialogues."
+      },
+      {
+        "split": "DialSim-bigbang",
+        "size": 17,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 66 training dialogues."
+      },
+      {
+        "split": "DialSim-friends",
+        "size": 17,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 66 training dialogues."
+      },
+      {
+        "split": "DialSim-theoffice",
+        "size": 17,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 67 training dialogues."
+      },
+      {
+        "split": "HelloBench-Academic&Knowledge-QA",
+        "size": 43,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 170 training dialogues."
+      },
+      {
+        "split": "HelloBench-Academic&Knowledge-Writing",
+        "size": 17,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 65 training dialogues."
+      },
+      {
+        "split": "HelloBench-Creative&Design",
+        "size": 47,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 181 training dialogues."
+      },
+      {
+        "split": "IdeaBench",
+        "size": 50,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 200 training dialogues."
+      },
+      {
+        "split": "JRE-L",
+        "size": 50,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 200 training dialogues."
+      },
+      {
+        "split": "JuDGE",
+        "size": 50,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 200 training dialogues."
+      },
+      {
+        "split": "LexEval-Judge",
+        "size": 50,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 200 training dialogues."
+      },
+      {
+        "split": "LimitGen-Syn",
+        "size": 50,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 200 training dialogues."
+      },
+      {
+        "split": "NFCats",
+        "size": 50,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 200 training dialogues."
+      },
+      {
+        "split": "WritingBench-Academic&Engineering",
+        "size": 34,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 133 training dialogues."
+      },
+      {
+        "split": "WritingBench-Creative&Design",
+        "size": 86,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 336 training dialogues."
+      },
+      {
+        "split": "WritingBench-Politics&Law",
+        "size": 41,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 160 training dialogues."
+      },
+      {
+        "split": "WritingPrompts",
+        "size": 50,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Single off-policy, 200 training dialogues."
       }
     ],
     "harbor_adapter": [
@@ -78,6 +328,356 @@
         "parity_unmatching_agents": [],
         "parity_costs": "$0",
         "notes": "Two arms per held-out question. No model parity runs or registry publication yet."
+      },
+      {
+        "split": "Locomo-1",
+        "adapted_benchmark_size": 10,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. Native scoring with two default arms."
+      },
+      {
+        "split": "Locomo-2",
+        "adapted_benchmark_size": 10,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. Native scoring with two default arms."
+      },
+      {
+        "split": "Locomo-3",
+        "adapted_benchmark_size": 10,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. Native scoring with two default arms."
+      },
+      {
+        "split": "Locomo-4",
+        "adapted_benchmark_size": 10,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. Native scoring with two default arms."
+      },
+      {
+        "split": "Locomo-5",
+        "adapted_benchmark_size": 10,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. Native scoring with two default arms."
+      },
+      {
+        "split": "Locomo-6",
+        "adapted_benchmark_size": 10,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. Native scoring with two default arms."
+      },
+      {
+        "split": "Locomo-7",
+        "adapted_benchmark_size": 10,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. Native scoring with two default arms."
+      },
+      {
+        "split": "Locomo-8",
+        "adapted_benchmark_size": 10,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. Native scoring with two default arms."
+      },
+      {
+        "split": "Locomo-9",
+        "adapted_benchmark_size": 10,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. Native scoring with two default arms."
+      },
+      {
+        "split": "DialSim-bigbang",
+        "adapted_benchmark_size": 34,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "DialSim-friends",
+        "adapted_benchmark_size": 34,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "DialSim-theoffice",
+        "adapted_benchmark_size": 34,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "HelloBench-Academic&Knowledge-QA",
+        "adapted_benchmark_size": 86,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "HelloBench-Academic&Knowledge-Writing",
+        "adapted_benchmark_size": 34,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "HelloBench-Creative&Design",
+        "adapted_benchmark_size": 94,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "IdeaBench",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "JRE-L",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "JuDGE",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "LexEval-Judge",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. Native scoring with two default arms."
+      },
+      {
+        "split": "LimitGen-Syn",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "NFCats",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "WritingBench-Academic&Engineering",
+        "adapted_benchmark_size": 68,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "WritingBench-Creative&Design",
+        "adapted_benchmark_size": 172,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "WritingBench-Politics&Law",
+        "adapted_benchmark_size": 82,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
+      },
+      {
+        "split": "WritingPrompts",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "Opt-in subset. LLM judge with two default arms."
       }
     ]
   }

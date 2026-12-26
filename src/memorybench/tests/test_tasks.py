@@ -57,3 +57,156 @@ def test_verifier_checks_output(tmp_path):
         .replace("/logs/verifier", str(tmp_path))
     )
     assert subprocess.run(["bash", "-c", body], check=False).returncode != 0
+
+
+def _sample(subset, root):
+    return (
+        [
+            {"test_idx": i, "dialog": [{"role": "user", "content": f"train {i}"}]}
+            for i in range(3)
+        ],
+        [
+            {
+                "test_idx": 5,
+                "input_prompt": "question",
+                "lang": "en",
+                "info": {"golden_answer": "hidden"},
+            }
+        ],
+        {},
+    )
+
+
+def test_preflight_preserves_all_outputs(monkeypatch, tmp_path):
+    monkeypatch.setattr("memorybench.adapter.load", _sample)
+    conflict = tmp_path / "memorybench-lexeval-qa-5-bm25"
+    conflict.mkdir()
+    for overwrite in (True, False):
+        with pytest.raises(FileExistsError):
+            MemoryBenchAdapter(
+                tmp_path, subsets=["LexEval-QA"], overwrite=overwrite
+            ).run()
+        assert list(tmp_path.iterdir()) == [conflict]
+
+
+def test_checkpoints_and_custom_backend(tmp_path, monkeypatch):
+    from memorybench.report import compare
+
+    monkeypatch.setattr("memorybench.adapter.load", _sample)
+    seen = []
+
+    class Custom:
+        model = 'test "only"'
+
+        def __init__(self, train, corpus):
+            seen.append([d["test_idx"] for d in train])
+
+        def retrieve(self, question, k):
+            assert question == "question" and k == 5
+            return [("id", "one example")]
+
+    MemoryBenchAdapter(
+        tmp_path,
+        subsets=["LexEval-QA"],
+        arms=["none", "custom"],
+        checkpoints=[0, 1, 3],
+        factories={"custom": Custom},
+    ).run()
+    assert seen == [[], [1], [1, 0, 2]]
+    assert len(list(tmp_path.iterdir())) == 6
+    for task in tmp_path.iterdir():
+        config = tomllib.loads((task / "task.toml").read_text())
+        meta = config["metadata"]
+        assert config["agent"]["network_mode"] == "no-network"
+        assert "network_mode" not in config["environment"]
+        assert len(meta["snapshot_id"]) == 64
+        if meta["arm"] == "custom":
+            assert meta["backend_model"] == Custom.model
+            assert meta["training_dialogs"] == meta["checkpoint"]
+    jobs = tmp_path / "jobs"
+    jobs.mkdir()
+    assert set(compare(tmp_path, jobs)) == {f"LexEval-QA@{s}" for s in [0, 1, 3]}
+
+
+def test_bad_combinations_do_not_create_tasks(tmp_path, monkeypatch):
+    monkeypatch.setattr("memorybench.adapter.load", _sample)
+    for kwargs in [
+        dict(arms=["mem0"], subsets=["DialSim-friends"]),
+        dict(checkpoints=[4]),
+        dict(checkpoints=[-1]),
+        dict(arms=["unknown"]),
+        dict(arms=["../bad"], factories={"../bad": object}),
+        dict(arms=["none"], factories={"none": object}),
+    ]:
+        with pytest.raises(ValueError):
+            MemoryBenchAdapter(tmp_path, **kwargs).run()
+    assert not list(tmp_path.iterdir())
+
+
+def test_judge_isolated_from_agent(tmp_path, monkeypatch):
+    monkeypatch.setattr("memorybench.adapter.load", _sample)
+    monkeypatch.setenv("EVALUATE_API_KEY", "should-never-be-copied")
+    MemoryBenchAdapter(
+        tmp_path, subsets=["HelloBench-Academic&Knowledge-QA"], arms=["none"]
+    ).run()
+    (task,) = tmp_path.iterdir()
+    assert task.name == "memorybench-hellobench-academic-and-knowledge-qa-5-none"
+    assert not (task / "solution").exists()
+    cfg = tomllib.loads((task / "task.toml").read_text())
+    assert cfg["verifier"]["env"]["EVALUATE_API_KEY"] == "${EVALUATE_API_KEY}"
+    assert "env" not in cfg["agent"]
+    assert "hidden" not in (task / "instruction.md").read_text()
+    assert (
+        json.loads((task / "tests/reference.json").read_text())["input_prompt"]
+        == "question"
+    )
+
+
+def test_failed_backend_preserves_existing_tasks(tmp_path, monkeypatch):
+    monkeypatch.setattr("memorybench.adapter.load", _sample)
+
+    def fail(*args):
+        raise RuntimeError("backend unavailable")
+
+    with pytest.raises(RuntimeError, match="backend unavailable"):
+        MemoryBenchAdapter(
+            tmp_path, arms=["none", "bad"], factories={"bad": fail}
+        ).run()
+    assert not list(tmp_path.iterdir())
+
+
+def test_chat_role_preservation(monkeypatch, tmp_path):
+    original = [
+        {"role": "system", "content": "Follow the rubric."},
+        {"role": "user", "content": "Which law?"},
+    ]
+
+    def sample(name, root):
+        train, test, corpus = _sample(name, root)
+        test[0]["input_prompt"] = original
+        return train, test, corpus
+
+    class Capture:
+        model = "test"
+
+        def retrieve(self, question, k):
+            assert question == "Which law?"
+            return []
+
+    monkeypatch.setattr("memorybench.adapter.load", sample)
+    MemoryBenchAdapter(
+        tmp_path,
+        subsets=["JuDGE"],
+        arms=["custom"],
+        factories={"custom": lambda *_: Capture()},
+    ).run()
+    (task,) = tmp_path.iterdir()
+    assert (
+        (task / "instruction.md")
+        .read_text()
+        .startswith("System:\nFollow the rubric.\n\nUser:\n")
+    )
+    assert (
+        json.loads((task / "tests/reference.json").read_text())["input_prompt"]
+        == original
+    )

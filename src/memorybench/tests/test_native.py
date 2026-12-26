@@ -15,7 +15,9 @@ from memorybench.score import evaluate
     "MEMORYBENCH_DATA" not in os.environ,
     reason="requires pinned snapshot and THUIR checkout",
 )
-@pytest.mark.parametrize("subset", COUNTS)
+@pytest.mark.parametrize(
+    "subset", [s for s in COUNTS if s.startswith(("LexEval-", "Locomo-"))]
+)
 def test_native(subset):
     from src.dataset.LexEval import LexEval_Dataset
     from src.dataset.Locomo import Locomo_Dataset
@@ -23,7 +25,9 @@ def test_native(subset):
     sys.setrecursionlimit(max(20000, sys.getrecursionlimit()))
     _, test, _ = load(subset, Path(os.environ["MEMORYBENCH_DATA"]))
     native, metric = (
-        (Locomo_Dataset, "f1") if subset == "Locomo-0" else (LexEval_Dataset, "rougel")
+        (Locomo_Dataset, "f1")
+        if subset.startswith("Locomo-")
+        else (LexEval_Dataset, "rougel")
     )
     for row in reversed(test):
         info = row["info"]

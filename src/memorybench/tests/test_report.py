@@ -45,3 +45,42 @@ def test_pairs(tmp_path):
     (duplicate / "result.json").write_text(json.dumps(result))
     with pytest.raises(ValueError, match="Duplicate"):
         compare(tasks, jobs)
+
+
+def test_multi_arm_zeros_and_missing_trials():
+    from memorybench.report import summarize
+
+    zero = {"status": "invalid", "score": 0}
+    answer = {"status": "ok", "score": 0.7}
+    blank = {"status": "nop", "score": 0}
+    error = {"status": "error"}
+    report = summarize(
+        {
+            1: {"none": answer, "mem0": blank, "bm25": zero},
+            2: {"none": zero, "mem0": answer, "bm25": error},
+            3: {"none": answer, "mem0": answer},
+        },
+        {"bm25", "mem0", "none"},
+    )
+    assert report["comparisons"]["mem0"] == {
+        "pairs": 3,
+        "mean_delta": 0,
+        "wins": 1,
+        "losses": 1,
+        "ties": 1,
+        "excluded": 0,
+    }
+    assert report["arms"]["bm25"]["counts"] == {"invalid": 1, "error": 1, "missing": 1}
+    assert report["comparisons"]["bm25"]["mean_delta"] == -0.7
+    assert report["pairs"] == 1
+    assert report["arms"]["mem0"]["mean"] == pytest.approx(1.4 / 3)
+
+
+def test_backend_only_job_reports_missing_baseline():
+    from memorybench.report import summarize
+
+    report = summarize({1: {"bm25": {"status": "ok", "score": 0.5}}}, {"bm25"})
+    assert report["arms"]["none"]["counts"] == {"missing": 1}
+    assert report["arms"]["bm25"]["mean"] == 0.5
+    assert report["comparisons"]["bm25"]["pairs"] == 0
+    assert report["comparisons"]["bm25"]["mean_delta"] is None

@@ -42,9 +42,12 @@ def test_status(tmp_path):
     }
     (tmp_path / "reward.txt").unlink()
     answer.write_bytes(b"\xff")
-    with pytest.raises(UnicodeDecodeError):
-        verify(info, answer, tmp_path)
-    assert not (tmp_path / "reward.txt").exists()
+    verify(info, answer, tmp_path)
+    assert json.loads((tmp_path / "score.json").read_text()) == {
+        "status": "invalid",
+        "score": 0.0,
+    }
+    assert float((tmp_path / "reward.txt").read_text()) == 0
 
 
 def test_long_rouge():

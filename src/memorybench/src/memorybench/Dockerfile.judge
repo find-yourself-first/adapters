@@ -1,0 +1,18 @@
+FROM python:3.12.10-slim
+WORKDIR /workspace
+# Only the verifier receives the per-question reference and judge credentials.
+# Verify the extracted source tree so archive recompression does not change the pin.
+ARG JUDGE_REF=29e1012f165e7e8bb42bc4c6d97a9f799db2011d
+RUN mkdir /opt/memorybench && cd /opt/memorybench && \
+    python -c "import urllib.request; urllib.request.urlretrieve('https://codeload.github.com/THUIR/MemoryBench/tar.gz/${JUDGE_REF}', '/tmp/judge.tar.gz')" && \
+    tar -xzf /tmp/judge.tar.gz --strip-components=1 "MemoryBench-${JUDGE_REF}/src" && \
+    find src -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > /tmp/source.sha256 && \
+    echo '7204f46f9b4cc201bf266c0554e6c495390d5e67f0aef0bcfe9ce6faf6bfe74a  /tmp/source.sha256' | sha256sum -c - && \
+    rm /tmp/judge.tar.gz /tmp/source.sha256
+RUN python -c "import urllib.request; urllib.request.urlretrieve('https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/tokenizers/punkt_tab.zip', '/tmp/punkt_tab.zip')" && \
+    echo 'e57f64187974277726a3417ca6f181ec5403676c717672eef6a748a7b20e0106  /tmp/punkt_tab.zip' | sha256sum -c - && \
+    pip install --no-cache-dir --timeout 180 setuptools==80.9.0 wheel==0.45.1 && \
+    pip install --no-cache-dir --no-build-isolation --timeout 180 jieba==0.42.1 rouge==1.0.1 nltk==3.9.2 numpy==2.3.3 regex==2025.9.18 six==1.17.0 joblib==1.5.2 tqdm==4.67.1 click==8.3.0 openai==2.15.0 pydantic==2.12.5 jsonlines==4.0.0 pandas==2.3.3 python-dotenv==1.2.1 && \
+    python -m zipfile -e /tmp/punkt_tab.zip /usr/local/share/nltk_data/tokenizers && \
+    rm /tmp/punkt_tab.zip && \
+    test -f /opt/memorybench/src/dataset/llm_judge.py

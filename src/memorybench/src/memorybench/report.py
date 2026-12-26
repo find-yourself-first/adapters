@@ -1,11 +1,13 @@
-"""Join a single Harbor job to the expected held-out tasks, including missing trials."""
+"""Compare one Harbor job with its expected tasks at each replay checkpoint."""
 
 import argparse
 import json
 import tomllib
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import fmean
+
+SCORED = {"ok", "invalid", "nop"}
 
 
 def read_score(trial, result):
@@ -18,8 +20,8 @@ def read_score(trial, result):
             result.get("reward_valid") is False
             or not 0 <= reward <= 1
             or score["score"] != reward
-            or score["status"] not in ("ok", "nop")
-            or (score["status"] == "nop" and reward != 0)
+            or score["status"] not in SCORED
+            or (score["status"] != "ok" and reward != 0)
         ):
             raise ValueError("inconsistent reward")
         return score
@@ -27,9 +29,54 @@ def read_score(trial, result):
         return {"status": "error", "reason": str(exc)}
 
 
+def summarize(items, arms):
+    rows = [items[idx] for idx in sorted(items)]
+    summaries = {}
+    comparisons = {}
+    for arm in ["none", *sorted(arms - {"none"})]:
+        observations = [row.setdefault(arm, {"status": "missing"}) for row in rows]
+        scores = [v["score"] for v in observations if v["status"] in SCORED]
+        summaries[arm] = {
+            "counts": dict(Counter(v["status"] for v in observations)),
+            "mean": fmean(scores) if scores else None,
+        }
+        if arm == "none":
+            continue
+        pairs = [
+            (row[arm], row["none"])
+            for row in rows
+            if row[arm]["status"] in SCORED and row["none"]["status"] in SCORED
+        ]
+        deltas = [value["score"] - base["score"] for value, base in pairs]
+        comparisons[arm] = {
+            "pairs": len(pairs),
+            "excluded": len(rows) - len(pairs),
+            "mean_delta": fmean(deltas) if pairs else None,
+            "wins": sum(d > 0 for d in deltas),
+            "ties": deltas.count(0),
+            "losses": sum(d < 0 for d in deltas),
+        }
+
+    # Keep the original non-blank BM25 summary for existing consumers.
+    legacy = [
+        row["bm25"]["score"] - row["none"]["score"]
+        for row in rows
+        if "bm25" in row
+        and row["bm25"]["status"] in {"ok", "invalid"}
+        and row["none"]["status"] in {"ok", "invalid"}
+    ]
+    return {
+        "rows": rows,
+        "arms": summaries,
+        "comparisons": comparisons,
+        "pairs": len(legacy),
+        "mean_delta": fmean(legacy) if legacy else None,
+    }
+
+
 def compare(tasks: Path, job: Path):
     expected = {}
-    for path in tasks.glob("*/task.toml"):
+    for path in sorted(tasks.glob("*/task.toml")):
         config = tomllib.loads(path.read_text())
         name = config["task"]["name"]
         if name in expected:
@@ -46,29 +93,21 @@ def compare(tasks: Path, job: Path):
         if name not in expected:
             raise ValueError(f"Unexpected task: {name}")
         results[name] = read_score(path.parent, result)
+
     groups = defaultdict(dict)
+    arms = defaultdict(set)
     for name, meta in expected.items():
         idx = meta["test_idx"]
-        row = groups[meta["subset"]].setdefault(idx, {"test_idx": idx})
+        key = meta["subset"]
+        if "checkpoint" in meta:
+            key += f"@{meta['checkpoint']}"
+        row = groups[key].setdefault(idx, {"test_idx": idx})
         arm = meta["arm"]
         if arm in row:
             raise ValueError(f"Duplicate arm: {name}")
+        arms[key].add(arm)
         row[arm] = results.get(name, {"status": "missing"})
-    report = {}
-    for subset, items in groups.items():
-        rows = [items[idx] for idx in sorted(items)]
-        deltas = []
-        for row in rows:
-            for arm in ("none", "bm25"):
-                row.setdefault(arm, {"status": "missing"})
-            if row["none"]["status"] == row["bm25"]["status"] == "ok":
-                deltas.append(row["bm25"]["score"] - row["none"]["score"])
-        report[subset] = {
-            "rows": rows,
-            "pairs": len(deltas),
-            "mean_delta": fmean(deltas) if deltas else None,
-        }
-    return report
+    return {key: summarize(items, arms[key]) for key, items in groups.items()}
 
 
 def main():

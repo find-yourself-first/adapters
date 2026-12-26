@@ -1,0 +1,10 @@
+{
+  "embedding": {
+    "base_url": "http://127.0.0.1:12377/v1",
+    "model": "Qwen/Qwen3-Embedding-0.6B"
+  },
+  "mem0": {
+    "base_url": "http://127.0.0.1:8888",
+    "model": "Qwen3-8B + Qwen3-Embedding-0.6B"
+  }
+}

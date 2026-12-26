@@ -21,13 +21,20 @@ sessions = {sessions}
 truncated = {truncated}
 prompt_chars = {chars}
 
+backend_model = {backend_model}
+snapshot_id = {snapshot_id}
+namespace = {namespace}
+training_dialogs = {training_dialogs}
+scoring = "{scoring}"
+{checkpoint}
+
 [agent]
+network_mode = "no-network"
 timeout_sec = 600.0
 
 [verifier]
 environment_mode = "separate"
-timeout_sec = 120.0
+timeout_sec = 600.0
 
 [environment]
-network_mode = "no-network"
 build_timeout_sec = 900.0

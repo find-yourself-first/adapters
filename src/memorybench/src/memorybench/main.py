@@ -3,6 +3,7 @@ from pathlib import Path
 
 from .adapter import MemoryBenchAdapter
 from .data import COUNTS
+from .replay import ARMS
 
 # Default output dir: <repo>/datasets/<adapter_id>
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[4] / "datasets" / "memorybench"
@@ -36,12 +37,31 @@ def main() -> None:
     parser.add_argument(
         "--data-dir", type=Path, help="Local root of the pinned snapshot"
     )
-    parser.add_argument("--subsets", choices=list(COUNTS), nargs="+")
-    parser.add_argument(
-        "--arms", choices=["none", "bm25"], nargs="+", default=["none", "bm25"]
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--subsets", choices=list(COUNTS), nargs="+")
+    selection.add_argument(
+        "--all-subsets",
+        dest="subsets",
+        action="store_const",
+        const=tuple(COUNTS),
+        help="All 28 standard subsets, including LLM-judged tasks",
     )
     parser.add_argument(
-        "--max-sessions", type=int, help="Locomo baseline context budget"
+        "--checkpoints",
+        type=int,
+        nargs="+",
+        help="Training-dialog counts after seeded shuffle, e.g. 0 10 20",
+    )
+    parser.add_argument(
+        "--backend-config",
+        type=Path,
+        help="JSON service configuration for embeddings or Mem0",
+    )
+    parser.add_argument("--arms", choices=ARMS, nargs="+", default=["none", "bm25"])
+    parser.add_argument(
+        "--max-sessions",
+        type=int,
+        help="Conversation baseline context budget in sessions",
     )
     args = parser.parse_args()
 

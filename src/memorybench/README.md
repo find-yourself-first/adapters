@@ -2,7 +2,7 @@
 
 ## Overview
 
-This adapter replays feedback from the ordinary [THUIR/MemoryBench snapshot](https://huggingface.co/datasets/THUIR/MemoryBench/tree/3acd60a4bd35b43b408f0e6db4c5f1e88df5e96d) in single-dataset, off-policy mode. Each held-out question appears twice, once without training memory and once with BM25 message retrieval.
+This adapter replays feedback from the ordinary [THUIR/MemoryBench snapshot](https://huggingface.co/datasets/THUIR/MemoryBench/tree/3acd60a4bd35b43b408f0e6db4c5f1e88df5e96d) in single-dataset, off-policy mode. By default each held-out question appears twice, once without training memory and once with BM25 message retrieval.
 
 | Subset | Training dialogues | Held out | Harbor tasks | Metric |
 | --- | ---: | ---: | ---: | --- |
@@ -10,11 +10,19 @@ This adapter replays feedback from the ordinary [THUIR/MemoryBench snapshot](htt
 | LexEval-Summarization | 200 | 50 | 100 | Chinese ROUGE-L F1 |
 | Locomo-0 | 20 | 5 | 10 | English category-specific F1 or abstention |
 
-The 105 questions yield 210 tasks. Other configurations, online feedback, mixed datasets and model training are out of scope.
+The default selection retains the original 105 questions and 210 tasks. Use `--all-subsets` to opt into all 28 subsets (819 questions, 1,638 tasks with the two default arms). Each subset has independent training data. The expansion covers all three domains and all four input/output length combinations. It does not pool training examples across subsets.
+
+| Domain | Subsets | Held out | Families |
+| --- | ---: | ---: | --- |
+| Legal | 5 | 241 | LexEval, JuDGE, WritingBench |
+| Academic & Knowledge | 6 | 244 | HelloBench, IdeaBench, JRE-L, LimitGen, WritingBench |
+| Open-Domain | 17 | 334 | LoCoMo, DialSim, NFCats, HelloBench, WritingBench, WritingPrompts |
+
+**Scoring boundary.** LexEval (3 subsets) and LoCoMo (10) use native metrics for 200 questions. The remaining 15 subsets use the [upstream LLM judge branch](https://github.com/THUIR/MemoryBench/tree/29e1012f165e7e8bb42bc4c6d97a9f799db2011d) for 619 questions. These scores use a different evaluation protocol from main-branch composite metrics. Report them separately. The adapter provides reference solutions where available (451 questions). HelloBench, WritingBench, NFCats and IdeaBench supply rubrics, source material or prompts without an oracle answer (368 questions). Use an answering agent on those tasks. A reference answer does not guarantee a perfect judge score.
 
 ## What is MemoryBench?
 
-[MemoryBench](https://github.com/THUIR/MemoryBench/tree/0b34dc1b39ca23236f381df03de7fe20f77f8c15) measures how previous user interactions affect answers to new questions. These subsets cover Chinese legal questions and summaries and English questions about a long conversation.
+[MemoryBench](https://github.com/THUIR/MemoryBench/tree/0b34dc1b39ca23236f381df03de7fe20f77f8c15) measures how previous user interactions affect answers to new questions. A fixed held-out question is paired across conditions to measure whether retrieving prior feedback helps or hurts the answer. The agent receives a frozen prompt. It cannot change the index during testing.
 
 ## Adapter Features
 
@@ -45,7 +53,9 @@ cd src/memorybench
 uv run --locked memorybench-report ../../datasets/memorybench ../../jobs/memorybench-oracle
 ```
 
-For a model comparison, use a single job over both arms with the same dated model, agent version, prompt wrapper, generation limits, temperature and timeout. Keep the Harbor config with each run. The report joins by subset and original ID, lists arm scores and computes the mean paired difference (BM25 minus baseline). An answered zero counts. Missing or blank answers receive zero with status `nop`. Technical failures and absent trials appear as `error` and `missing`. Only two `ok` results form a pair. Duplicate trials are rejected.
+For a model comparison, use a single job over both arms with the same dated model, agent version, prompt wrapper, generation limits, temperature and timeout. Keep the Harbor config with each run. For a backend-only job the baseline is marked missing and the paired delta is undefined. The report groups by subset and optional checkpoint, then joins by the original question ID. Each backend in `comparisons` is paired with `none`. Positive mean deltas favor that backend. Counts include wins, ties, losses and exclusions. Missing or blank answer files (`nop`) and malformed files (`invalid`) score zero. Failed trials (`error`) and absent trials (`missing`) are excluded and counted. The original top-level `pairs` and `mean_delta` fields retain the BM25 comparison excluding blank responses. Duplicate trials are rejected. Use a separate job for each repeat.
+
+LLM-judged tasks need build-time access to GitHub (codeload and raw content) and PyPI. The Dockerfile verifies the pinned judge source tree and NLTK tokenizer checksums. Set `EVALUATE_API_KEY`, `EVALUATE_BASE_URL` and `EVALUATE_MODEL` for Harbor. Only the separate verifier receives these variables. Use an OpenAI-compatible judge supporting structured JSON and chat template options. Pin and record its version with your job. Verifier calls can incur charges. The judge sees the question, response and annotations. The agent runs without network access after setup. Native tasks require no judge credentials.
 
 ## Usage: Create Task Directories
 
@@ -56,7 +66,32 @@ uv run --locked memorybench --output-dir ../../datasets/memorybench
 uv run --locked memorybench --output-dir ../../datasets/qa --subsets LexEval-QA --limit 2
 ```
 
-Use `--data-dir` for an offline snapshot containing the seven paths listed in `src/memorybench/SHA256SUMS`. Otherwise the CLI downloads those files from Hugging Face at the pinned revision. `--arms none bm25` is the default. Select exact directory names with `--task-ids`. Limits count tasks in source order. Use a fresh directory per experiment. `--overwrite` replaces selected task directories only.
+Use `--data-dir` for an offline snapshot containing the selected paths listed in `src/memorybench/SHA256SUMS`. Otherwise the CLI downloads those files from Hugging Face at the pinned revision. `--arms none bm25` is the default. Select exact directory names with `--task-ids`. Limits count tasks in source order. Use a fresh directory per experiment. `--overwrite` replaces selected task directories only.
+
+### Additional subsets and memory backends
+
+Run from this adapter directory. Quote names containing `&`. Limits count individual tasks, so use complete question groups when comparing arms. Task IDs replace `&` with `-and-`.
+
+```bash
+uv run --locked memorybench --all-subsets --arms none bm25 --output-dir ../../datasets/standard
+uv run --locked memorybench --subsets Locomo-0 Locomo-1 --arms none bm25 bm25-dialog --checkpoints 0 10 20 --output-dir ../../datasets/steps
+uv run --locked memorybench --subsets LexEval-QA --arms none embedder-message embedder-dialog mem0 --backend-config backend.example.json --output-dir ../../datasets/services
+```
+
+| Arm | Generation behavior |
+| --- | --- |
+| `none` | No training feedback. Corpus tasks keep the conversation (optional session cap). |
+| `bm25`, `bm25-dialog` | Whoosh BM25 over messages or dialogue queries. |
+| `embedder-message`, `embedder-dialog` | OpenAI-compatible `/embeddings` with float32 squared L2 search over messages or dialogue queries. |
+| `mem0` | Synchronous self-hosted Mem0 REST server using `/memories` and `/search`. Excludes DialSim because its three splits lack `dialog_mem0` in this snapshot. |
+
+The last three arms send training data, corpus turns and questions to the configured services during generation. Use only approved endpoints. The example URLs are local. Optional environment variables are `MEMORYBENCH_EMBEDDING_API_KEY` (Bearer) and `MEMORYBENCH_MEM0_API_KEY` (X-API-Key). Keep credentials out of config files. Mem0's model field records the server configuration for provenance. Configure the actual models on the server. Each subset/checkpoint gets a new Mem0 user ID, recorded in `metadata.namespace`. Data remains on the service until cleared by its operator. Rebuilding snapshots repeats ingestion and can be expensive even with `--limit 1`. The adapter stores only retrieved evidence in prompts, with ordered IDs and a SHA-256 of the rendered context in task metadata. Preserve generated tasks to reproduce nondeterministic backends.
+
+For a Python extension pass `factories={"my-backend": factory}` and include `"my-backend"` in `arms` when constructing `MemoryBenchAdapter`. The factory receives the shuffled training prefix and corpus and returns an object with a `model` label and a read-only `retrieve(question, k)` method returning up to k ordered (ID, text) pairs. Built-in names are reserved.
+
+### Checkpoints
+
+`--checkpoints` specifies absolute dialogue counts, bounded by the training split of every selected subset. Each checkpoint rebuilds from a prefix of the same seed-42 shuffle. Zero retains any required source corpus. Each prefix uses the same test questions and independent state. The report keys are `subset@count`. Compare the paired delta across checkpoints to track effects of accumulating feedback. For generative backends this measures independent rebuilds rather than one evolving service instance. Online learning, user simulation and retention tests remain future work.
 
 ## Comparison with Original Benchmark (Parity)
 
@@ -64,7 +99,7 @@ Use `--data-dir` for an offline snapshot containing the seven paths listed in `s
 | --- | --- | --- | ---: | --- | --- | --- |
 | Pending | Pending | ROUGE-L / F1 | 0 | 105 questions × 2 arms | Unmeasured | Unmeasured |
 
-Formal model parity is pending coordination. No paid runs, registry entry or parity results exist yet. The following offline check compares the same answers against the original scorer and the adapter for every held-out ID, with absolute tolerance 1e-6. The replay tests also compare ordered retrieval IDs and complete generated instructions against digests from the original BM25 agent with a prompt echo and the same output-file instruction. Run from the adapter directory with the pinned data root in `MEMORYBENCH_DATA`.
+Formal model parity is pending coordination. No paid runs, registry entry or parity results exist yet. The following offline check compares the same answers against the original scorer and the adapter for the 13 native-scored subsets, with absolute tolerance 1e-6. The replay tests also compare ordered retrieval IDs and complete generated instructions against digests from the original BM25 agent with a prompt echo and the same output-file instruction. These frozen digests cover the original three subsets. Run from the adapter directory with the full pinned data root in `MEMORYBENCH_DATA`.
 
 ```bash
 git clone https://github.com/THUIR/MemoryBench.git ../../tmp/thuir-source
@@ -74,7 +109,7 @@ PYTHONPATH="$PWD/src:$PWD/../../tmp/thuir-source" MEMORYBENCH_DATA="$MEMORYBENCH
 
 ## Notes & Caveats
 
-The original LLM harness probes the model for Locomo context capacity. Offline generation keeps all sessions by default. Set `--max-sessions N` to reproduce a known baseline prefix budget. The adapter adds one output-file instruction. Match it on the original side for any model experiment.
+The original LLM harness probes the model for Locomo context capacity. Offline generation keeps all sessions by default. Set `--max-sessions N` to reproduce a known baseline prefix budget. For the proposed initial parity run use all LoCoMo sessions on both sides and a model with sufficient context. If the prompt does not fit, agree on a shared prefix budget before running. Aggregate the per-question results from upstream `evaluate_details.json`. The pinned upstream summary can drop NumPy-valued category 1 scores. JuDGE and LimitGen-Syn use separate system and user turns. Retrieval uses only the user question. Harbor renders both roles in one instruction and the judge receives the original message list. Match this formatting on the original side. The adapter adds one output-file instruction. Match it on the original side for any model experiment.
 
 ROUGE 1.0.1 reconstructs long common subsequences recursively. Both the verifier and the native comparison allow 20,000 Python frames so long legal answers can be scored. A default recursion limit may make upstream return zero after catching RecursionError. Perfect lexical overlap normally yields 0.999999995 due to the library epsilon. Rewards retain that value. Oracle and NOP are controls and cannot establish a memory benefit.
 
@@ -82,7 +117,7 @@ The upstream repository and dataset card specify MIT. The adapted code retains t
 
 ## Installation / Prerequisites
 
-Use Python 3.12, uv, Docker with Compose v2 and Buildx, and Harbor 0.31.0 (`uv tool install harbor==0.31.0`). The verifier requires Harbor's separate environment and artifact transfer support. Image builds need registry and PyPI access. Task execution uses no network.
+Use Python 3.12, uv, Docker with Compose v2 and Buildx, and Harbor 0.31.0 (`uv tool install harbor==0.31.0`). The verifier requires Harbor's separate environment and artifact transfer support. Image builds need registry and PyPI access. Native grading is local. LLM grading needs access to the chosen judge endpoint.
 
 ## Troubleshooting
 

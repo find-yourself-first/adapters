@@ -16,3 +16,6 @@ RUN python -c "import urllib.request; urllib.request.urlretrieve('https://raw.gi
     python -m zipfile -e /tmp/punkt_tab.zip /usr/local/share/nltk_data/tokenizers && \
     rm /tmp/punkt_tab.zip && \
     test -f /opt/memorybench/src/dataset/llm_judge.py
+
+# Harbor treats tests/Dockerfile as a bundled verifier and skips test upload.
+COPY . /tests/

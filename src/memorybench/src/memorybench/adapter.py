@@ -54,6 +54,8 @@ class MemoryBenchAdapter:
         checkpoints=None,
         backend_config=None,
         factories=None,
+        judge_lexeval=False,
+        share_baseline=False,
     ):
         self.output_dir = output_dir
         self.limit = limit
@@ -66,8 +68,20 @@ class MemoryBenchAdapter:
         self.checkpoints = tuple(dict.fromkeys(checkpoints or [None]))
         self.backend_config = backend_config
         self.factories = factories or {}
+        self.judge_lexeval = judge_lexeval
+        self.share_baseline = share_baseline
 
     def plan(self):
+        if self.share_baseline and (
+            len(self.checkpoints) < 2
+            or "none" not in self.arms
+            or self.task_ids
+            or self.limit is not None
+        ):
+            raise ValueError(
+                "--share-baseline requires multiple checkpoints, the none arm "
+                "and no task ID or limit filters"
+            )
         if self.limit is not None and self.limit < 1:
             raise ValueError("limit must be positive")
         if self.max_sessions is not None and self.max_sessions < 0:
@@ -99,6 +113,12 @@ class MemoryBenchAdapter:
                 for row in test:
                     for arm in self.arms:
                         name = f"{prefix}{tag}{row['test_idx']}-{arm}"
+                        if (
+                            self.share_baseline
+                            and arm == "none"
+                            and step != self.checkpoints[0]
+                        ):
+                            continue
                         if self.task_ids and name not in self.task_ids:
                             continue
                         found.add(name)
@@ -116,9 +136,37 @@ class MemoryBenchAdapter:
                 break
         if missing := self.task_ids - found:
             raise ValueError(f"Unknown task IDs: {sorted(missing)}")
+        self._check_baseline_overlap(planned)
         selected = {arm for *_, tasks in planned for _, _, arm in tasks}
         validate_backends(selected, self.backend_config, self.factories)
         return planned
+
+    def _check_baseline_overlap(self, planned):
+        """A retained task can supply a baseline outside its named checkpoint."""
+        replaced = set()
+        coverage = set()
+        for subset, step, _, _, tasks in planned:
+            for name, row, arm in tasks:
+                if arm == "none" and step is not None:
+                    replaced.add(name)
+                    for count in self.checkpoints if self.share_baseline else (step,):
+                        coverage.add((subset, row["test_idx"], count))
+        if not coverage:
+            return
+        for task in self.output_dir.glob("memorybench-*-at-*-none"):
+            if task.name in replaced:
+                continue
+            config = task / "task.toml"
+            if task.is_symlink() or config.is_symlink() or not config.is_file():
+                raise FileExistsError(f"Cannot verify retained baseline {task.name}")
+            meta = tomllib.loads(config.read_text())["metadata"]
+            if meta["arm"] != "none":
+                continue
+            for step in meta.get("shared_checkpoints", [meta.get("checkpoint")]):
+                if (meta["subset"], meta["test_idx"], step) in coverage:
+                    raise FileExistsError(
+                        f"Conflicting baseline {task.name}. Use a fresh output directory."
+                    )
 
     def run(self):
         planned = self.plan()
@@ -155,7 +203,7 @@ class MemoryBenchAdapter:
         prompt, meta = replay.prompt(question, row["lang"], arm, self.max_sessions)
         if isinstance(original, list):
             prompt = f"System:\n{original[0]['content']}\n\nUser:\n{prompt}"
-        judge = uses_judge(subset)
+        judge = uses_judge(subset, judge_lexeval=self.judge_lexeval)
         meta.update(
             task_id=target.name,
             subset=subset,
@@ -183,11 +231,13 @@ class MemoryBenchAdapter:
         instruction = target / "instruction.md"
         instruction.write_text(instruction.read_text().format(prompt=prompt))
         config = target / "task.toml"
+        if self.share_baseline and arm == "none":
+            meta["checkpoint"] += (
+                f"\nshared_checkpoints = {json.dumps(self.checkpoints)}"
+            )
         text = config.read_text().format(**meta)
         if judge:
-            shutil.copyfile(
-                PACKAGE / "Dockerfile.judge", target / "environment/Dockerfile"
-            )
+            shutil.copyfile(PACKAGE / "Dockerfile.judge", target / "tests/Dockerfile")
             text += JUDGE_ENV
         tomllib.loads(text)
         config.write_text(text)

@@ -136,6 +136,7 @@ JUDGES = {
     "IdeaBench": "IdeaBench",
     "JRE-L": "JRE_L",
     "JuDGE": "JuDGE",
+    "LexEval": "LexEval",
     "LimitGen": "LimitGen",
     "NFCats": "NFCats",
     "WritingBench": "WritingBench",

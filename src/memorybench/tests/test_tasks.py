@@ -155,6 +155,13 @@ def test_judge_isolated_from_agent(tmp_path, monkeypatch):
     cfg = tomllib.loads((task / "task.toml").read_text())
     assert cfg["verifier"]["env"]["EVALUATE_API_KEY"] == "${EVALUATE_API_KEY}"
     assert "env" not in cfg["agent"]
+    agent_image = (task / "environment/Dockerfile").read_text()
+    assert "/opt/memorybench" not in agent_image and "JUDGE_REF" not in agent_image
+    verifier_image = (task / "tests/Dockerfile").read_text()
+    assert "JUDGE_REF" in verifier_image and verifier_image.rstrip().endswith(
+        "COPY . /tests/"
+    )
+    assert cfg["verifier"]["environment_mode"] == "separate"
     assert "hidden" not in (task / "instruction.md").read_text()
     assert (
         json.loads((task / "tests/reference.json").read_text())["input_prompt"]
@@ -210,3 +217,126 @@ def test_chat_role_preservation(monkeypatch, tmp_path):
         json.loads((task / "tests/reference.json").read_text())["input_prompt"]
         == original
     )
+
+
+@pytest.mark.parametrize(
+    "subset", ["LexEval-Judge", "LexEval-QA", "LexEval-Summarization"]
+)
+def test_lexeval_judge_opt_in(tmp_path, monkeypatch, subset):
+    from memorybench.adapter import PACKAGE
+    from memorybench.report import compare
+
+    monkeypatch.setattr("memorybench.adapter.load", _sample)
+    MemoryBenchAdapter(tmp_path, subsets=[subset], arms=["none"]).run()
+    MemoryBenchAdapter(
+        tmp_path, subsets=[subset], arms=["bm25"], judge_lexeval=True
+    ).run()
+    (baseline,) = tmp_path.glob("*-none")
+    (judged,) = tmp_path.glob("*-bm25")
+    assert not (baseline / "tests/Dockerfile").exists()
+    assert (judged / "tests/Dockerfile").read_bytes() == (
+        PACKAGE / "Dockerfile.judge"
+    ).read_bytes()
+    assert (judged / "environment/Dockerfile").read_bytes() == (
+        baseline / "environment/Dockerfile"
+    ).read_bytes()
+    assert json.loads((judged / "tests/reference.json").read_text()) == {
+        "input_prompt": "question",
+        "judge_subset": subset,
+        "info": {"golden_answer": "hidden"},
+    }
+    with pytest.raises(ValueError, match="Mixed scoring protocols"):
+        compare(tmp_path, tmp_path)
+
+
+def test_shared_baseline(tmp_path, monkeypatch):
+    from dirhash import dirhash
+
+    from memorybench.report import compare
+
+    monkeypatch.setattr("memorybench.adapter.load", _sample)
+    tasks, job = tmp_path / "tasks", tmp_path / "jobs"
+    MemoryBenchAdapter(
+        tasks, subsets=["LexEval-QA"], checkpoints=[1, 0, 3], share_baseline=True
+    ).run()
+    assert len(list(tasks.iterdir())) == 4
+    (baseline,) = tasks.glob("*-none")
+    for task in tasks.iterdir():
+        trial = job / task.name
+        (trial / "verifier").mkdir(parents=True)
+        value = 0.25 if task == baseline else 0.75
+        (trial / "result.json").write_text(
+            json.dumps(
+                {
+                    "task_name": "thuir/" + task.name,
+                    "task_checksum": dirhash(task, "sha256"),
+                    "verifier_result": {"rewards": {"reward": value}},
+                }
+            )
+        )
+        (trial / "verifier/score.json").write_text(
+            json.dumps({"status": "ok", "score": value})
+        )
+    report = compare(tasks, job)
+    assert set(report) == {"LexEval-QA@0", "LexEval-QA@1", "LexEval-QA@3"}
+    for group in report.values():
+        assert group["rows"][0]["baseline_task"] == "thuir/" + baseline.name
+        assert group["comparisons"]["bm25"]["mean_delta"] == 0.5
+        assert group["scoring"] == "native"
+    (job / baseline.name / "result.json").unlink()
+    for group in compare(tasks, job).values():
+        assert group["comparisons"]["bm25"]["excluded"] == 1
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{"checkpoints": [1]}, {"arms": ["bm25"]}, {"limit": 2}, {"task_ids": ["sample"]}],
+)
+def test_shared_baseline_requires_full_selection(tmp_path, kwargs):
+    with pytest.raises(ValueError, match="share-baseline"):
+        MemoryBenchAdapter(
+            tmp_path, share_baseline=True, **{"checkpoints": [0, 1], **kwargs}
+        ).plan()
+
+
+@pytest.mark.parametrize(
+    "old_shared,new_shared,new_steps",
+    [(False, True, [0, 1]), (True, True, [1, 2]), (True, False, [1, 2])],
+)
+def test_shared_baseline_rejects_stale_tasks_before_overwrite(
+    tmp_path, monkeypatch, old_shared, new_shared, new_steps
+):
+    monkeypatch.setattr("memorybench.adapter.load", _sample)
+    MemoryBenchAdapter(
+        tmp_path, subsets=["LexEval-QA"], checkpoints=[0, 1], share_baseline=old_shared
+    ).run()
+
+    def snapshot():
+        return {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+    original = snapshot()
+    with pytest.raises(FileExistsError, match="Conflicting baseline"):
+        MemoryBenchAdapter(
+            tmp_path,
+            subsets=["LexEval-QA"],
+            checkpoints=new_steps,
+            share_baseline=new_shared,
+            overwrite=True,
+        ).run()
+    assert snapshot() == original
+
+
+def test_shared_baseline_replacement_and_disjoint_steps(tmp_path, monkeypatch):
+    from memorybench.report import compare
+
+    monkeypatch.setattr("memorybench.adapter.load", _sample)
+    for steps in ([0, 1], [0, 1], [2, 3]):
+        MemoryBenchAdapter(
+            tmp_path,
+            subsets=["LexEval-QA"],
+            checkpoints=steps,
+            share_baseline=True,
+            overwrite=True,
+        ).run()
+    assert len(list(tmp_path.iterdir())) == 6
+    assert set(compare(tmp_path, tmp_path)) == {f"LexEval-QA@{i}" for i in range(4)}

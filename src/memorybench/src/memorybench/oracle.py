@@ -3,8 +3,10 @@
 import json
 
 
-def uses_judge(subset: str) -> bool:
-    return not subset.startswith(("LexEval-", "Locomo-"))
+def uses_judge(subset: str, *, judge_lexeval: bool = False) -> bool:
+    if subset.startswith("LexEval-"):
+        return judge_lexeval
+    return not subset.startswith("Locomo-")
 
 
 def oracle(info: dict, subset: str | None = None) -> str | None:

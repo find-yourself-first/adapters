@@ -55,26 +55,68 @@ def check_trial(task: Path, trial: Path, result: dict) -> None:
         if recorded != task_digest(task):
             raise ValueError(f"Trial lock digest mismatch for {name}")
     if "task_checksum" in result:
+        # Harbor Server synthesizes this placeholder before a trial has a result.
+        # Its checksum is the verified package digest without the sha256: prefix.
+        if (
+            has_lock
+            and result.get("exception_info")
+            and result.get("reward_valid") is False
+            and result.get("verifier_result") is None
+            and result["task_checksum"] == recorded.removeprefix("sha256:")
+        ):
+            return
         if result["task_checksum"] != dirhash(task, "sha256"):
             raise ValueError(f"Task checksum mismatch for {name}")
-    elif not has_lock and not result.get("exception_info"):
+    elif not has_lock and (
+        not result.get("exception_info") or result.get("reward_valid") is True
+    ):
         raise ValueError(f"Missing task digest and checksum for {name}")
 
 
+def check_answer_transfer(trial: Path) -> None:
+    """A failed best-effort export can leave either a missing or a partial answer."""
+    manifest = trial / "artifacts/manifest.json"
+    if not manifest.exists():
+        return  # Older exports do not always include a manifest.
+    entries = json.loads(manifest.read_text())
+    if not isinstance(entries, list):
+        raise TypeError("Invalid artifact manifest")
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise TypeError("Invalid artifact entry")
+        if entry.get("service") not in (None, "main"):
+            continue
+        if not isinstance(entry["source"], str):
+            raise TypeError("Invalid artifact source")
+        if entry["source"].rstrip("/") not in (
+            "/logs/artifacts",
+            "/logs/artifacts/answer.txt",
+        ):
+            continue
+        if entry["status"] == "failed":
+            raise ValueError("Answer transfer failed")
+
+
 def read_score(trial, result):
-    if failure := result.get("exception_info"):
+    failure = result.get("exception_info")
+    if failure and result.get("reward_valid") is not True:
         return {"status": "error", "reason": failure["exception_type"]}
     try:
+        check_answer_transfer(trial)
         score = json.loads((trial / "verifier/score.json").read_text())
         reward = result["verifier_result"]["rewards"]["reward"]
         if (
             result.get("reward_valid") is False
+            or type(reward) not in (float, int)
+            or type(score["score"]) not in (float, int)
             or not 0 <= reward <= 1
             or score["score"] != reward
             or score["status"] not in SCORED
             or (score["status"] != "ok" and reward != 0)
         ):
             raise ValueError("inconsistent reward")
+        if failure:
+            score["exception_type"] = failure["exception_type"]
         return score
     except (OSError, ValueError, TypeError, KeyError) as exc:
         return {"status": "error", "reason": str(exc)}
@@ -108,21 +150,7 @@ def summarize(items, arms):
             "losses": sum(d < 0 for d in deltas),
         }
 
-    # Keep the original non-blank BM25 summary for existing consumers.
-    legacy = [
-        row["bm25"]["score"] - row["none"]["score"]
-        for row in rows
-        if "bm25" in row
-        and row["bm25"]["status"] in {"ok", "invalid"}
-        and row["none"]["status"] in {"ok", "invalid"}
-    ]
-    return {
-        "rows": rows,
-        "arms": summaries,
-        "comparisons": comparisons,
-        "pairs": len(legacy),
-        "mean_delta": fmean(legacy) if legacy else None,
-    }
+    return {"rows": rows, "arms": summaries, "comparisons": comparisons}
 
 
 def compare(tasks: Path, job: Path):
@@ -148,18 +176,30 @@ def compare(tasks: Path, job: Path):
 
     groups = defaultdict(dict)
     arms = defaultdict(set)
+    protocols = {}
     for name, (_, meta) in expected.items():
-        idx = meta["test_idx"]
-        key = meta["subset"]
-        if "checkpoint" in meta:
-            key += f"@{meta['checkpoint']}"
-        row = groups[key].setdefault(idx, {"test_idx": idx})
-        arm = meta["arm"]
-        if arm in row:
-            raise ValueError(f"Duplicate arm: {name}")
-        arms[key].add(arm)
-        row[arm] = results.get(name, {"status": "missing"})
-    return {key: summarize(items, arms[key]) for key, items in groups.items()}
+        idx, subset, arm = meta["test_idx"], meta["subset"], meta["arm"]
+        scoring = meta.get("scoring", "unspecified")
+        if protocols.setdefault(subset, scoring) != scoring:
+            raise ValueError(f"Mixed scoring protocols for {subset}")
+        steps = meta.get("shared_checkpoints", [meta.get("checkpoint")])
+        if "shared_checkpoints" in meta and (
+            arm != "none" or not steps or steps[0] != meta.get("checkpoint")
+        ):
+            raise ValueError(f"Invalid shared baseline: {name}")
+        for step in steps:
+            key = subset if step is None else f"{subset}@{step}"
+            row = groups[key].setdefault(idx, {"test_idx": idx})
+            if arm in row:
+                raise ValueError(f"Duplicate arm: {name}")
+            arms[key].add(arm)
+            row[arm] = results.get(name, {"status": "missing"})
+            if len(steps) > 1:
+                row["baseline_task"] = name
+    return {
+        key: {"scoring": protocols[key.split("@")[0]], **summarize(items, arms[key])}
+        for key, items in groups.items()
+    }
 
 
 def main():

@@ -63,6 +63,16 @@ def main() -> None:
         type=int,
         help="Conversation baseline context budget in sessions",
     )
+    parser.add_argument(
+        "--judge-lexeval",
+        action="store_true",
+        help="Use the pinned LLM judge for LexEval instead of ROUGE-L (may incur fees)",
+    )
+    parser.add_argument(
+        "--share-baseline",
+        action="store_true",
+        help="Run the no-memory baseline once and reuse it across complete checkpoints",
+    )
     args = parser.parse_args()
 
     MemoryBenchAdapter(**vars(args)).run()

@@ -126,9 +126,40 @@ PYTHONPATH="$PWD/src:$PWD/../../tmp/thuir-source" MEMORYBENCH_DATA="$MEMORYBENCH
 
 The original LLM harness probes the model for Locomo context capacity. Offline generation keeps all sessions by default. Set `--max-sessions N` to reproduce a known baseline prefix budget. For the proposed initial parity run use all LoCoMo sessions on both sides and a model with sufficient context. If the prompt does not fit, agree on a shared prefix budget before running. Aggregate the per-question results from upstream `evaluate_details.json`. The pinned upstream summary can drop NumPy-valued category 1 scores. JuDGE and LimitGen-Syn use separate system and user turns. Retrieval uses only the user question. Harbor renders both roles in one instruction and the judge receives the original message list. Match this formatting on the original side. The adapter adds one output-file instruction. Match it on the original side for any model experiment.
 
-For a bounded DialSim comparison start with `--max-sessions 10` on both sides and verify that every prompt fits the chosen model's token budget. This is a proposed cap, not a published setting. Generate DialSim separately so the cap does not truncate LoCoMo. Log actual session counts and truncation. LoCoMo's full-history baseline and retrieved arms expose different evidence. The [review](https://github.com/harbor-index/adapters/pull/148#pullrequestreview-6552641267) found complete evidence in 50/50 baseline prompts, 24/50 dialogue prompts and 3/50 message prompts, and identified some train/test content overlap upstream. Interpret differences as effects of the whole context policy.
+LoCoMo's full-history baseline and retrieved arms expose different evidence. The [review](https://github.com/harbor-index/adapters/pull/148#pullrequestreview-6552641267) found complete evidence in 50/50 baseline prompts, 24/50 dialogue prompts and 3/50 message prompts, and identified some train/test content overlap upstream. Interpret differences as effects of the whole context policy.
 
-ROUGE 1.0.1 reconstructs long common subsequences recursively. Both the verifier and the native comparison allow 20,000 Python frames so long legal answers can be scored. A default recursion limit may make upstream return zero after catching RecursionError. In the same review, 96 of 400 published LexEval-QA answers scored zero due to upstream recursion failures. Rescoring those answers with the higher limit changed the DeepSeek-V4-Flash BM25 gain from +0.027 to −0.004. These are published answers reanalyzed by the reviewer, not adapter parity runs. Lexical overlap and judge ratings can disagree. Use identical recursion limits for both native runs. Perfect lexical overlap normally yields 0.999999995 due to the library epsilon. Rewards retain that value. Oracle and NOP are controls and cannot establish a memory benefit.
+### DialSim baseline history
+
+`--max-sessions N` keeps the first N sessions in the no-memory prompt. A uniform ten-session cap retains only 0.4–1.3% of the sessions and can make retrieval look more effective by removing evidence from the baseline. The [follow-up review](https://github.com/harbor-index/adapters/pull/148#pullrequestreview-6567510551) matched the following session counts to all 17 published baseline prompts per subset for each model.
+
+| Subset | Qwen3-8B and Qwen3-32B | Mistral-Small-3.2-24B | DeepSeek-V4-Flash (full history) |
+| --- | ---: | ---: | ---: |
+| `DialSim-friends` | 93 | 317 | 787 |
+| `DialSim-bigbang` | 76 | 267 | 805 |
+| `DialSim-theoffice` | 262 | 960 | 2,347 |
+
+Generate each subset separately when the cap differs. For example, run these commands from the adapter directory to reproduce the Qwen3 baselines.
+
+```bash
+uv run --locked memorybench --subsets DialSim-friends --arms none --max-sessions 93 --output-dir ../../datasets/dialsim-qwen3
+uv run --locked memorybench --subsets DialSim-bigbang --arms none --max-sessions 76 --output-dir ../../datasets/dialsim-qwen3
+uv run --locked memorybench --subsets DialSim-theoffice --arms none --max-sessions 262 --output-dir ../../datasets/dialsim-qwen3
+```
+
+Omit `--max-sessions` for full history. For a different model, check its context budget on every question, match the session prefix on both sides and record `metadata.sessions` and `metadata.truncated`. Keep capped runs separate from LoCoMo.
+
+### LexEval-QA scoring
+
+ROUGE 1.0.1 reconstructs long common subsequences recursively. At Python's default recursion limit, upstream can catch a `RecursionError` and return zero. The [reviewer](https://github.com/harbor-index/adapters/pull/148#pullrequestreview-6552641267) reproduced this on 96 of 400 [published answers](https://huggingface.co/datasets/THUIR/MemoryBench-Results). The table shows the mean ROUGE-L difference (BM25 minus no memory) across 50 questions per model, before and after rescoring the same answers. The published runs pooled memory across the Legal domain.
+
+| Answering model | Published delta | Delta at 20,000 frames |
+| --- | ---: | ---: |
+| Qwen3-8B | +0.037 | +0.007 |
+| Qwen3-32B | +0.036 | +0.009 |
+| Mistral-Small-3.2-24B | +0.026 | +0.015 |
+| DeepSeek-V4-Flash | +0.027 | −0.004 |
+
+The estimated gain shrank for all four models and changed sign only for DeepSeek-V4-Flash. These figures describe the reviewer's reanalysis. Adapter parity remains unmeasured. Both the verifier and the native comparison allow 20,000 Python frames. Use identical limits on both sides. Perfect lexical overlap normally yields 0.999999995 due to the library epsilon. Rewards retain that value. Lexical overlap and judge ratings can disagree. Oracle and NOP are controls and cannot establish a memory benefit.
 
 The upstream repository and dataset card specify MIT. The adapted code retains the upstream license. Check source dataset terms before redistribution. Generated tasks include private evaluation material and should stay outside the adapter package.
 
